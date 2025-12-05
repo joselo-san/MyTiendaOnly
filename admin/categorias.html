@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gestión de Categorías</title>
+  <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+  <style>
+    body{font-family:Inter,Arial;background:#f3f4f6;margin:0;color:#111827}
+    header{background:linear-gradient(90deg,#0ea5a4,#3b82f6);color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center}
+    header h1{margin:0;font-size:1.2rem}
+    nav a{color:#fff;text-decoration:none;font-weight:600;margin-left:12px}
+
+    .container{max-width:900px;margin:1rem auto;padding:0 12px}
+    form{background:#fff;padding:16px;border-radius:10px;box-shadow:0 4px 14px rgba(2,6,23,.06);margin-bottom:1rem}
+    input[type=text]{width:100%;padding:10px;margin-bottom:12px;border-radius:8px;border:1px solid #e5e7eb}
+    button{background:#3b82f6;color:#fff;padding:10px 16px;border:none;border-radius:8px;cursor:pointer;font-weight:700}
+
+    table{width:100%;border-collapse:collapse;background:#fff;box-shadow:0 4px 12px rgba(2,6,23,.06)}
+    th,td{padding:10px;text-align:center;border-bottom:1px solid #e5e7eb}
+    thead{background:#f9fafb;font-weight:700}
+
+    @media(max-width:640px){
+      table,thead,tbody,tr,td,th{display:block;width:100%}
+      thead{display:none}
+      tr{margin-bottom:12px;background:#fff;border-radius:8px;padding:12px}
+      td{display:flex;justify-content:space-between;padding:6px 0;border:none}
+      td:before{content:attr(data-label);font-weight:600;color:#6b7280}
+    }
+  </style>
+</head>
+<body>
+<header>
+  <h1>Gestión de Categorías</h1>
+  <nav><a href="dashboard.html">Volver</a></nav>
+</header>
+
+<div class="container">
+  <form id="formCategoria">
+    <input type="hidden" id="id">
+    <input type="text" id="titulo" placeholder="Título" required>
+    <input type="text" id="descripcion" placeholder="Descripción" required>
+    <button type="submit">Guardar</button>
+  </form>
+
+  <table id="tabla">
+    <thead>
+      <tr><th>ID</th><th>Título</th><th>Descripción</th><th>Acciones</th></tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+</div>
+
+<script>
+  function cargarCategorias(){
+    $.getJSON("../api/categorias.php",{accion:"listar"},function(data){
+      let html="";
+      data.forEach(c=>{
+        html+=`<tr>
+          <td data-label="ID">${c.id}</td>
+          <td data-label="Título">${c.titulo}</td>
+          <td data-label="Descripción">${c.descripcion}</td>
+          <td data-label="Acciones">
+            <button onclick="editar(${c.id},'${c.titulo}','${c.descripcion}')">Editar</button>
+            <button onclick="eliminar(${c.id})" style="background:#ef4444;margin-left:6px">Eliminar</button>
+          </td>
+        </tr>`;
+      });
+      $("#tabla tbody").html(html);
+    });
+  }
+
+  $("#formCategoria").submit(function(e){
+    e.preventDefault();
+    let datos={id:$("#id").val(),titulo:$("#titulo").val(),descripcion:$("#descripcion").val(),accion:$("#id").val()?"editar":"agregar"};
+    $.post("../api/categorias.php",datos,function(resp){alert(resp);$("#formCategoria")[0].reset();cargarCategorias();});
+  });
+
+  function editar(id,titulo,descripcion){$("#id").val(id);$("#titulo").val(titulo);$("#descripcion").val(descripcion);}  
+  function eliminar(id){if(confirm("¿Eliminar categoría?")){ $.post("../api/categorias.php",{accion:"eliminar",id:id},function(resp){alert(resp);cargarCategorias();});}}
+
+  cargarCategorias();
+</script>
+</body>
+</html>

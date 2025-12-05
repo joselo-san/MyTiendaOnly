@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Panel Administrativo</title>
+  <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+  <style>
+    body{margin:0;background:#f3f4f6;font-family:Inter,Arial;color:#111827}
+    header{background:linear-gradient(90deg,#0ea5a4,#3b82f6);color:#fff;padding:14px;display:flex;justify-content:space-between;align-items:center}
+    nav a{color:#fff;margin-left:12px;text-decoration:none;font-weight:600}
+
+    main{text-align:center;padding:2rem}
+
+    /* responsive nav */
+    @media(max-width:600px){
+      nav{display:flex;flex-wrap:wrap;gap:10px}
+      nav a{background:rgba(255,255,255,0.12);padding:6px 10px;border-radius:8px}
+    }
+  </style>
+</head>
+<body>
+<header>
+  <h1>Panel de Administración</h1>
+  <nav>
+    <a href="categorias.html">Categorías</a>
+    <a href="productos.html">Productos</a>
+    <a href="pedidos.html">Pedidos</a>
+    <a href="#" id="logout">Cerrar sesión</a>
+  </nav>
+</header>
+
+<main>
+  <h2 style="text-align:left;margin-bottom:1rem;">Resumen General</h2>
+
+  <!-- Tarjetas de estadísticas -->
+  <section class="stats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-bottom:2rem;">
+    <div class="card-stat" style="background:#fff;padding:20px;border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,.06);text-align:center;">
+      <h3>Total de Productos</h3>
+      <p id="statProductos" style="font-size:2rem;font-weight:700;color:#3b82f6">0</p>
+    </div>
+    <div class="card-stat" style="background:#fff;padding:20px;border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,.06);text-align:center;">
+      <h3>Total de Categorías</h3>
+      <p id="statCategorias" style="font-size:2rem;font-weight:700;color:#10b981">0</p>
+    </div>
+    <div class="card-stat" style="background:#fff;padding:20px;border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,.06);text-align:center;">
+      <h3>Pedidos Pendientes</h3>
+      <p id="statPendientes" style="font-size:2rem;font-weight:700;color:#f59e0b">0</p>
+    </div>
+    <div class="card-stat" style="background:#fff;padding:20px;border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,.06);text-align:center;">
+      <h3>Pedidos Totales</h3>
+      <p id="statPedidos" style="font-size:2rem;font-weight:700;color:#6366f1">0</p>
+    </div>
+  </section>
+
+  <!-- Últimos pedidos -->
+  <section>
+    <h2 style="text-align:left;margin-bottom:.5rem;">Últimos Pedidos</h2>
+    <table style="width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 4px 12px rgba(0,0,0,.05);">
+      <thead style="background:#f9fafb;">
+        <tr>
+          <th style="padding:10px;border-bottom:1px solid #e5e7eb;">Cliente</th>
+          <th style="padding:10px;border-bottom:1px solid #e5e7eb;">Fecha</th>
+          <th style="padding:10px;border-bottom:1px solid #e5e7eb;">Estado</th>
+          <th style="padding:10px;border-bottom:1px solid #e5e7eb;">Acción</th>
+        </tr>
+      </thead>
+      <tbody id="ultimosPedidos"></tbody>
+    </table>
+  </section>
+
+  <!-- Avisos del sistema -->
+  <section style="margin-top:2rem;">
+    <h2 style="text-align:left;margin-bottom:.5rem;">Avisos Importantes</h2>
+    <ul id="avisos" style="background:#fff;padding:18px;border-radius:12px;box-shadow:0 4px 10px rgba(0,0,0,.05);"></ul>
+  </section>
+</main>
+
+<script>
+// ======= CARGAR ESTADÍSTICAS =======
+function cargarStats(){
+  // Total productos
+  $.getJSON("../api/productos_admin.php",{accion:"listar"},data=>{
+    $("#statProductos").text(data.length);
+
+    // Stock bajo
+    let stockBajo = data.filter(p=>p.stock <= 3);
+    if(stockBajo.length > 0){
+      $("#avisos").append(`<li>⚠ ${stockBajo.length} productos con stock bajo</li>`);
+    }
+  });
+
+  // Total categorías
+  $.getJSON("../api/categorias.php",{accion:"listar"},data=>{
+    $("#statCategorias").text(data.length);
+  });
+
+  // Pedidos totales y pendientes
+  $.get("../api/pedidos.php",{accion:"listar"},data=>{
+    let pedidos = JSON.parse(data);
+    $("#statPedidos").text(pedidos.length);
+
+    let pendientes = pedidos.filter(p=>p.estado === "Solicitado");
+    $("#statPendientes").text(pendientes.length);
+
+    // Aviso pedidos pendientes
+    if(pendientes.length > 0){
+      $("#avisos").append(`<li>⚠ Tienes ${pendientes.length} pedidos pendientes por revisar</li>`);
+    }
+  });
+}
+
+// ======= CARGAR ÚLTIMOS PEDIDOS =======
+function cargarUltimos(){
+  $.get("../api/pedidos.php",{accion:"listar"},data=>{
+    let pedidos = JSON.parse(data).slice(-5).reverse(); // Los más recientes
+
+    let html = "";
+    pedidos.forEach(p=>{
+      html += `
+        <tr>
+          <td style='padding:10px;border-bottom:1px solid #e5e7eb;'>${p.nombre}</td>
+          <td style='padding:10px;border-bottom:1px solid #e5e7eb;'>${p.fecha}</td>
+          <td style='padding:10px;border-bottom:1px solid #e5e7eb;'>${p.estado}</td>
+          <td style='padding:10px;border-bottom:1px solid #e5e7eb;'>
+            <a href="pedidos.html" style="color:#3b82f6;font-weight:600;">Ver</a>
+          </td>
+        </tr>`;
+    });
+
+    $("#ultimosPedidos").html(html);
+  });
+}
+
+// Ejecutar
+cargarStats();
+cargarUltimos();
+</script>
+
+<script>
+$("#logout").click(function(e){
+  e.preventDefault();
+  $.post("../api/admin.php",{accion:"logout"},function(resp){ if(resp=="ok"){window.location.href="login.html";} });
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mi Tienda Only 6</title>
+  <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+  <style>
+    :root{
+      --brand-1: #0ea5a4;
+      --brand-2: #3b82f6;
+      --accent: #10b981;
+      --card-bg: #ffffff;
+      --muted: #6b7280;
+      --radius: 10px;
+      --gap: 1rem;
+      font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+    }
+
+    *{box-sizing: border-box}
+    body { margin:0; background:#f3f4f6; color:#111827; }
+
+    header{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;background:linear-gradient(90deg,var(--brand-1),var(--brand-2));color:#fff}
+    header h1{font-size:1.125rem;margin:0}
+    nav a{color:#fff;text-decoration:none;margin-left:12px;font-weight:600}
+
+    .container{max-width:1100px;margin:1rem auto;padding:0 12px}
+
+    #filtros{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;margin:1rem 0}
+    #filtros label{font-size:.95rem}
+    #categoria{padding:.5rem;border-radius:8px;border:1px solid #e5e7eb}
+
+    /* Responsive grid */
+    .grid{display:grid;grid-template-columns:repeat( auto-fill, minmax(220px,1fr) );gap:var(--gap)}
+
+    .card{background:var(--card-bg);padding:12px;border-radius:var(--radius);box-shadow:0 4px 10px rgba(2,6,23,0.06);display:flex;flex-direction:column;align-items:stretch}
+    .card img{width:100%;height:160px;object-fit:cover;border-radius:8px}
+    .card h3{margin:10px 0 6px;font-size:1rem}
+    .card p{margin:4px 0;color:var(--muted);font-size:.95rem}
+
+    .card .meta{display:flex;justify-content:space-between;align-items:center;margin-top:6px}
+
+    .controls{display:flex;gap:8px;align-items:center;margin-top:10px}
+    .btn-agregar{flex:1;padding:10px;border-radius:8px;border:none;background:var(--brand-2);color:#fff;font-weight:600;cursor:pointer}
+    .cantidad-box{display:none;margin-top:8px}
+    .cantidad-box input{width:100%;padding:8px;border-radius:8px;border:1px solid #e5e7eb}
+
+    /* Floating solicitar button */
+    .btn-solicitar{position:fixed;right:18px;bottom:18px;background:var(--accent);color:#fff;border:none;padding:12px 16px;border-radius:12px;box-shadow:0 6px 18px rgba(2,6,23,0.2);font-weight:700;display:none}
+
+    /* small screens adjustments */
+    @media (max-width:420px){
+      header{padding:12px}
+      header h1{font-size:1rem}
+      .card img{height:140px}
+      .btn-agregar{padding:12px}
+      .cantidad-box input{padding:10px}
+    }
+
+    /* accessibility focus */
+    .btn-agregar:focus, .btn-solicitar:focus, #categoria:focus{outline:3px solid rgba(59,130,246,0.18)}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Mi Tienda Virtual</h1>
+    <nav>
+      <a href="admin/login.html">Administrador</a>
+    </nav>
+  </header>
+
+  <div class="container">
+    <section id="filtros">
+      <label for="categoria">Filtrar por categoría:</label>
+      <select id="categoria">
+        <option value="0">Todas las categorías</option>
+      </select>
+    </section>
+
+    <section id="productos" class="grid" aria-live="polite"></section>
+  </div>
+
+  <button id="btn-solicitar" class="btn-solicitar" aria-label="Solicitar pedido">Solicitar Pedido</button>
+
+  <script>
+  $(document).ready(function(){
+      // cargar categorías
+      $.getJSON("api/productos.php",{accion: "listar_categorias"}, function(data){
+          data.forEach(function(c){
+              $("#categoria").append(`<option value="${c.id}">${c.titulo}</option>`);
+          });
+      }).fail(function(){ /* ignore if API absent while testing */ });
+
+      function cargarProductos(idCategoria = 0){
+          $.getJSON("api/productos.php",{accion: "listar_productos", categoria: idCategoria}, function(data){
+              renderProductos(data);
+          }).fail(function(){
+              // si no hay API, mostramos mensaje de prueba
+              renderProductos([]);
+          });
+      }
+
+      function renderProductos(data){
+          let html = "";
+          if(!data || data.length === 0){
+              html = `<p style='text-align:center;width:100%;padding:40px 0;color:var(--muted)'>No hay productos disponibles.</p>`;
+          } else {
+              data.forEach(function(p){
+                  let disabled = (p.stock == 0) ? "disabled" : "";
+                  let maxStock = (p.stock >= 1) ? `max="${p.stock}"` : "";
+                  html += `
+                  <article class="card" data-id="${p.id}">
+                      <img src="assets/img/${p.imagen}" alt="${p.titulo}">
+                      <h3>${p.titulo}</h3>
+                      <p>${p.descripcion}</p>
+                      <div class="meta"><small><b>Precio:</b> $${p.precio}</small><small><b>Stock:</b> ${p.stock}</small></div>
+
+                      <div class="controls">
+                        <button class="btn-agregar" data-id="${p.id}">Agregar al pedido</button>
+                      </div>
+
+                      <div class="cantidad-box" aria-hidden="true">
+                        <label style="display:block;margin-bottom:6px">Cantidad:</label>
+                        <input type="number" min="1" value="1" class="cantidad-input" data-id="${p.id}" data-titulo="${p.titulo}" data-stock="${p.stock}" data-precio="${p.precio}" ${disabled} ${maxStock}>
+                      </div>
+                  </article>`;
+              });
+          }
+          $("#productos").html(html);
+
+          // evento para mostrar inputs de cantidad SOLO en la tarjeta correspondiente
+          $(".btn-agregar").off('click').on('click', function(){
+              const card = $(this).closest('.card');
+              const box = card.find('.cantidad-box');
+              // alternar visibilidad de la caja en esta tarjeta
+              if(box.is(':visible')){
+                  box.slideUp(150).attr('aria-hidden','true');
+              } else {
+                  box.slideDown(150).attr('aria-hidden','false');
+              }
+              // mostrar boton solicitar si hay al menos una caja visible
+              if($('.cantidad-box:visible').length > 0){
+                  $('#btn-solicitar').fadeIn();
+              }
+          });
+      }
+
+      cargarProductos();
+
+      $('#categoria').on('change', function(){
+          cargarProductos($(this).val());
+      });
+
+      // BOTÓN SOLICITAR PEDIDO
+      $('#btn-solicitar').on('click', function(){
+          let productos = [];
+          $('.cantidad-input').each(function(){
+              if(!$(this).prop('disabled')){
+                  let cantidad = parseInt($(this).val()) || 0;
+                  if(cantidad >= 1){
+                      productos.push({
+                          id: $(this).data('id'),
+                          titulo: $(this).data('titulo'),
+                          stock: $(this).data('stock'),
+                          precio: $(this).data('precio'),
+                          cantidad: cantidad
+                      });
+                  }
+              }
+          });
+
+          if(productos.length === 0){
+              alert('Debe seleccionar al menos un producto con cantidad mayor a 0.');
+              return;
+          }
+
+          localStorage.setItem('pedido', JSON.stringify(productos));
+          window.location.href = 'pedido.html';
+      });
+
+  });
+  </script>
+</body>
+</html>
